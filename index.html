@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvas Image Studio - Rotasi & Cermin Lengkap</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    /* Pola checkerboard transparan untuk kanvas */
+    .bg-checkerboard {
+      background-color: #0f172a;
+      background-image: 
+        linear-gradient(45deg, #1e293b 25%, transparent 25%), 
+        linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+        linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: #334155;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Header Navigasi -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/25 ring-1 ring-white/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Canvas Studio Pro
+            <span class="px-2 py-0.5 text-[10px] font-semibold tracking-wide bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full">v2.0</span>
+          </h1>
+          <p class="text-xs text-slate-400">Rotasi 90°, 180°, 270° & Cermin Horisontal / Vertikal Instan</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnCycleSample" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-slate-600 transition flex items-center gap-1.5 active:scale-95 shadow-sm">
+          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Ganti Sampel Demo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kontainer Utama -->
+  <main class="max-w-7xl mx-auto w-full p-4 sm:p-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Kolom Panel Kontrol Samping (Kiri) -->
+    <aside class="lg:col-span-4 flex flex-col gap-4 order-2 lg:order-1">
+
+      <!-- Kotak Unggah / Drag-and-Drop -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            Buka Berkas Gambar
+          </h2>
+          <span class="text-[10px] text-slate-500 font-mono">PNG / JPG / WEBP</span>
+        </div>
+
+        <div id="dropZone" class="relative group border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 hover:bg-indigo-950/20 rounded-xl p-5 text-center transition cursor-pointer">
+          <input type="file" id="fileInput" accept="image/png, image/jpeg, image/webp, image/bmp" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+          <div class="flex flex-col items-center pointer-events-none">
+            <div class="w-10 h-10 mb-2 rounded-xl bg-slate-800 group-hover:bg-indigo-600/30 flex items-center justify-center text-indigo-400 transition shadow-inner">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+            </div>
+            <p class="text-xs font-semibold text-slate-200">Pilih gambar dari perangkat</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">atau geser (drag & drop) ke kotak ini</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Tombol Transformasi -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-1">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Menu Rotasi
+          </h2>
+          <p class="text-[11px] text-slate-500">Putar kanvas searah jarum jam secara presisi.</p>
+        </div>
+
+        <!-- Tombol Rotasi 90, 180, 270 -->
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnRotate90" class="flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-slate-800/90 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 text-slate-200 hover:text-white transition group shadow-sm active:scale-95">
+            <svg class="w-4 h-4 mb-1 text-indigo-400 group-hover:text-white transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+            </svg>
+            <span class="font-bold text-xs">90°</span>
+            <span class="text-[9px] text-slate-400 group-hover:text-indigo-100">Kanan</span>
+          </button>
+
+          <button id="btnRotate180" class="flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-slate-800/90 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 text-slate-200 hover:text-white transition group shadow-sm active:scale-95">
+            <svg class="w-4 h-4 mb-1 text-indigo-400 group-hover:text-white transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+            <span class="font-bold text-xs">180°</span>
+            <span class="text-[9px] text-slate-400 group-hover:text-indigo-100">Terbalik</span>
+          </button>
+
+          <button id="btnRotate270" class="flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-slate-800/90 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 text-slate-200 hover:text-white transition group shadow-sm active:scale-95">
+            <svg class="w-4 h-4 mb-1 text-indigo-400 group-hover:text-white transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            <span class="font-bold text-xs">270°</span>
+            <span class="text-[9px] text-slate-400 group-hover:text-indigo-100">(-90° Kiri)</span>
+          </button>
+        </div>
+
+        <!-- Tombol Flip Horizontal & Vertikal -->
+        <div class="pt-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 mb-1">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+            </svg>
+            Pencerminan (Flip)
+          </h2>
+          <p class="text-[11px] text-slate-500 mb-2.5">Balik arah sumbu koordinat piksel.</p>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnFlipH" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 font-medium text-xs text-slate-200 hover:text-white transition group shadow-sm active:scale-95">
+              <svg class="w-4 h-4 text-indigo-400 group-hover:text-white transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+              Flip Horizontal
+            </button>
+
+            <button id="btnFlipV" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-800/90 hover:bg-indigo-600 border border-slate-700 hover:border-indigo-500 font-medium text-xs text-slate-200 hover:text-white transition group shadow-sm active:scale-95">
+              <svg class="w-4 h-4 text-indigo-400 group-hover:text-white transition rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+              Flip Vertikal
+            </button>
+          </div>
+        </div>
+
+        <!-- Tombol Reset Gambar -->
+        <div class="pt-2 border-t border-slate-800">
+          <button id="btnReset" class="w-full py-2.5 px-3 rounded-xl bg-rose-950/30 hover:bg-rose-900/60 border border-rose-800/40 hover:border-rose-700 text-rose-300 hover:text-white font-medium text-xs flex items-center justify-center gap-2 transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Kembalikan ke Asli (Reset)
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Simpan / Unduh -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Simpan Gambar
+        </h2>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnDownloadPNG" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-xs text-white shadow-lg shadow-indigo-600/25 transition active:scale-95 flex items-center justify-center gap-1.5">
+            Unduh .PNG
+          </button>
+          <button id="btnDownloadJPG" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-xs text-slate-200 transition active:scale-95 flex items-center justify-center gap-1.5">
+            Unduh .JPG
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Kolom Tampilan Kanvas (Kanan) -->
+    <section class="lg:col-span-8 flex flex-col gap-4 order-1 lg:order-2">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col shadow-xl min-h-[520px]">
+        
+        <!-- Bar Status Informasi Kanvas -->
+        <div class="flex flex-wrap items-center justify-between pb-3.5 border-b border-slate-800 gap-3">
+          <div class="flex items-center gap-2">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span class="text-xs font-bold text-slate-300">Pratinjau Kanvas Resolusi Penuh</span>
+          </div>
+
+          <!-- Badges Resolusi & Akumulasi Transformasi -->
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 font-mono text-[11px] flex items-center gap-1.5 shadow-inner">
+              <span class="text-slate-500">Ukuran:</span>
+              <span id="canvasDimInfo" class="text-indigo-300 font-semibold">0 × 0 px</span>
+            </div>
+
+            <div class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 font-mono text-[11px] flex items-center gap-1.5 shadow-inner">
+              <span class="text-slate-500">Arah:</span>
+              <span id="rotationAngleBadge" class="text-emerald-400 font-semibold">0°</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wadah Kanvas Interaktif -->
+        <div class="flex-1 w-full mt-4 flex items-center justify-center overflow-auto rounded-xl p-3 sm:p-6 bg-slate-950/80 border border-slate-800/80 min-h-[380px] custom-scrollbar">
+          <div class="p-2 rounded-xl bg-checkerboard shadow-2xl border border-slate-800 max-w-full max-h-[66vh] overflow-auto custom-scrollbar flex items-center justify-center">
+            <canvas id="mainCanvas" class="block max-w-full max-h-[60vh] object-contain rounded-lg transition-all duration-150"></canvas>
+          </div>
+        </div>
+
+        <!-- Kotak Pesan Notifikasi Toast -->
+        <div id="toastBox" class="opacity-0 transition-opacity duration-300 mt-3 px-4 py-2 rounded-xl bg-indigo-950/80 border border-indigo-700/60 text-indigo-200 text-xs font-medium text-center shadow-lg pointer-events-none">
+          Perubahan diterapkan.
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-auto border-t border-slate-900 py-3 px-4 text-center text-xs text-slate-500">
+    Pemrosesan grafis murni di sisi peramban (Client-Side HTML5 Canvas 2D) &mdash; Gambar aman dan tidak diunggah ke server mana pun.
+  </footer>
+
+  <script>
+    // Referensi Elemen DOM
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasDimInfo = document.getElementById('canvasDimInfo');
+    const rotationAngleBadge = document.getElementById('rotationAngleBadge');
+    const toastBox = document.getElementById('toastBox');
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+
+    // Variabel Keadaan (State)
+    let originalImage = new Image();
+    let currentSampleIndex = 0;
+    let accumulatedAngle = 0; // Melacak akumulasi sudut rotasi
+
+    // Notifikasi Toast
+    let toastTimeout = null;
+    function notify(message) {
+      toastBox.textContent = message;
+      toastBox.classList.remove('opacity-0');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastBox.classList.add('opacity-0');
+      }, 2000);
+    }
+
+    // Perbarui Teks Resolusi & Sudut Kanvas
+    function updateCanvasMeta() {
+      canvasDimInfo.textContent = `${canvas.width} × ${canvas.height} px`;
+      rotationAngleBadge.textContent = `${accumulatedAngle % 360}°`;
+    }
+
+    // Menghasilkan Sampel Gambar Artistik Bawaan (Bebas Ketergantungan Eksternal)
+    function generateProceduralSample(index = 0) {
+      const tempCanvas = document.createElement('canvas');
+      const w = 640;
+      const h = 480;
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      const tctx = tempCanvas.getContext('2d');
+
+      const palettes = [
+        {
+          gradStart: '#3b82f6',
+          gradEnd: '#8b5cf6',
+          title: 'Sampel Geometris #1',
+          subtitle: 'Pengujian Orientasi & Koordinat Piksel'
+        },
+        {
+          gradStart: '#059669',
+          gradEnd: '#0284c7',
+          title: 'Sampel Lanskap Modern #2',
+          subtitle: 'Uji Rotasi 90°, 180°, 270° & Cermin'
+        },
+        {
+          gradStart: '#e11d48',
+          gradEnd: '#f97316',
+          title: 'Sampel Gradien Surya #3',
+          subtitle: 'HTML5 Canvas Studio 2D'
+        }
+      ];
+
+      const p = palettes[index % palettes.length];
+
+      // Latar Belakang Gradien
+      const bgGrad = tctx.createLinearGradient(0, 0, w, h);
+      bgGrad.addColorStop(0, p.gradStart);
+      bgGrad.addColorStop(1, p.gradEnd);
+      tctx.fillStyle = bgGrad;
+      tctx.fillRect(0, 0, w, h);
+
+      // Aksen Lingkaran Transparan
+      tctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      tctx.beginPath();
+      tctx.arc(w * 0.75, h * 0.35, 120, 0, Math.PI * 2);
+      tctx.fill();
+
+      tctx.beginPath();
+      tctx.arc(w * 0.2, h * 0.8, 90, 0, Math.PI * 2);
+      tctx.fill();
+
+      // Penanda Arah Jelas di Pojok Kiri Atas (Asimetris agar mudah dilihat saat berputar/dibalik)
+      tctx.fillStyle = '#facc15';
+      tctx.beginPath();
+      tctx.moveTo(50, 40);
+      tctx.lineTo(95, 120);
+      tctx.lineTo(65, 105);
+      tctx.lineTo(55, 150);
+      tctx.lineTo(45, 150);
+      tctx.lineTo(35, 105);
+      tctx.lineTo(5, 120);
+      tctx.closePath();
+      tctx.fill();
+
+      // Label Petunjuk Arah Atas
+      tctx.fillStyle = '#ffffff';
+      tctx.font = 'bold 15px "Plus Jakarta Sans", sans-serif';
+      tctx.textAlign = 'left';
+      tctx.fillText('▲ SISI ATAS ASLI (PANAH KUNING)', 115, 85);
+
+      // Penanda Huruf "F" (Simbol Klasik Grafis Komputer untuk Orientasi)
+      tctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      tctx.font = 'bold 72px "Plus Jakarta Sans", sans-serif';
+      tctx.fillText('F', 115, 160);
+
+      // Teks Utama Tengah
+      tctx.fillStyle = '#ffffff';
+      tctx.font = 'bold 32px "Plus Jakarta Sans", sans-serif';
+      tctx.textAlign = 'center';
+      tctx.fillText(p.title, w / 2, h / 2 + 50);
+
+      tctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+      tctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      tctx.fillText(p.subtitle, w / 2, h / 2 + 85);
+
+      // Garis Bingkai Dekoratif
+      tctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      tctx.lineWidth = 6;
+      tctx.strokeRect(16, 16, w - 32, h - 32);
+
+      // Muat ke canvas
+      loadFromURL(tempCanvas.toDataURL());
+    }
+
+    // Memuat Gambar dari Data URL / File URL
+    function loadFromURL(url) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        originalImage = img;
+        accumulatedAngle = 0;
+        resetToOriginal();
+      };
+      img.src = url;
+    }
+
+    // Mengembalikan Kanvas ke Citra Awal
+    function resetToOriginal() {
+      if (!originalImage.src) return;
+      canvas.width = originalImage.naturalWidth || originalImage.width;
+      canvas.height = originalImage.naturalHeight || originalImage.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(originalImage, 0, 0);
+      accumulatedAngle = 0;
+      updateCanvasMeta();
+      notify('Kanvas dikembalikan ke citra asli.');
+    }
+
+    // Fungsi Rotasi Fleksibel (90°, 180°, 270°)
+    function rotateCanvas(degrees) {
+      if (canvas.width === 0 || canvas.height === 0) return;
+
+      const prevWidth = canvas.width;
+      const prevHeight = canvas.height;
+
+      // Salin frame kanvas saat ini ke kanvas cadangan (offscreen)
+      const offscreen = document.createElement('canvas');
+      offscreen.width = prevWidth;
+      offscreen.height = prevHeight;
+      const offCtx = offscreen.getContext('2d');
+      offCtx.drawImage(canvas, 0, 0);
+
+      // Tentukan dimensi kanvas baru
+      // Rotasi 90° atau 270° menukar lebar dan tinggi
+      if (degrees === 90 || degrees === 270) {
+        canvas.width = prevHeight;
+        canvas.height = prevWidth;
+      } else {
+        // Rotasi 180° mempertahankan lebar dan tinggi
+        canvas.width = prevWidth;
+        canvas.height = prevHeight;
+      }
+
+      ctx.save();
+
+      // Transformasi matriks sesuai derajat putar
+      if (degrees === 90) {
+        ctx.translate(canvas.width, 0);
+        ctx.rotate((90 * Math.PI) / 180);
+      } else if (degrees === 180) {
+        ctx.translate(canvas.width, canvas.height);
+        ctx.rotate((180 * Math.PI) / 180);
+      } else if (degrees === 270) {
+        ctx.translate(0, canvas.height);
+        ctx.rotate((270 * Math.PI) / 180);
+      }
+
+      ctx.drawImage(offscreen, 0, 0);
+      ctx.restore();
+
+      accumulatedAngle = (accumulatedAngle + degrees) % 360;
+      updateCanvasMeta();
+      notify(`Rotasi ${degrees}° berhasil diterapkan.`);
+    }
+
+    // Fungsi Pencerminan (Flip Horizontal & Flip Vertikal)
+    function flipCanvas(horizontal = true) {
+      if (canvas.width === 0 || canvas.height === 0) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // Salin isi kanvas saat ini ke offscreen
+      const offscreen = document.createElement('canvas');
+      offscreen.width = w;
+      offscreen.height = h;
+      const offCtx = offscreen.getContext('2d');
+      offCtx.drawImage(canvas, 0, 0);
+
+      ctx.save();
+      if (horizontal) {
+        // Membalik sumbu X
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      } else {
+        // Membalik sumbu Y (Vertikal)
+        ctx.translate(0, h);
+        ctx.scale(1, -1);
+      }
+
+      ctx.drawImage(offscreen, 0, 0);
+      ctx.restore();
+
+      updateCanvasMeta();
+      notify(horizontal ? 'Flip Horizontal selesai.' : 'Flip Vertikal selesai.');
+    }
+
+    // Fungsi Simpan / Unduh Gambar (PNG atau JPG)
+    function downloadImage(format = 'png') {
+      if (canvas.width === 0 || canvas.height === 0) return;
+
+      const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
+      const extension = format === 'jpg' ? 'jpg' : 'png';
+
+      let dataURL;
+      if (format === 'jpg') {
+        // Pastikan background putih jika mengekspor format JPEG
+        const temp = document.createElement('canvas');
+        temp.width = canvas.width;
+        temp.height = canvas.height;
+        const tctx = temp.getContext('2d');
+        tctx.fillStyle = '#ffffff';
+        tctx.fillRect(0, 0, temp.width, temp.height);
+        tctx.drawImage(canvas, 0, 0);
+        dataURL = temp.toDataURL(mimeType, 0.95);
+      } else {
+        dataURL = canvas.toDataURL(mimeType);
+      }
+
+      const downloadLink = document.createElement('a');
+      downloadLink.download = `canvas-edit-${Date.now()}.${extension}`;
+      downloadLink.href = dataURL;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+      notify(`Mengunduh file .${extension.toUpperCase()}...`);
+    }
+
+    // Penanganan Unggah Berkas
+    function handleSelectedFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        notify('Format berkas tidak didukung! Pilih berkas gambar.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        loadFromURL(e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Hubungkan Event Listener Tombol & Input
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleSelectedFile(e.target.files[0]);
+      }
+    });
+
+    // Fitur Drag and Drop Berkas
+    ['dragenter', 'dragover'].forEach(name => {
+      dropZone.addEventListener(name, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-500', 'bg-indigo-950/30');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(name => {
+      dropZone.addEventListener(name, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/30');
+      }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      if (dt && dt.files && dt.files.length > 0) {
+        handleSelectedFile(dt.files[0]);
+      }
+    });
+
+    // Tombol Transformasi Rotasi
+    document.getElementById('btnRotate90').addEventListener('click', () => rotateCanvas(90));
+    document.getElementById('btnRotate180').addEventListener('click', () => rotateCanvas(180));
+    document.getElementById('btnRotate270').addEventListener('click', () => rotateCanvas(270));
+
+    // Tombol Cermin (Flip)
+    document.getElementById('btnFlipH').addEventListener('click', () => flipCanvas(true));
+    document.getElementById('btnFlipV').addEventListener('click', () => flipCanvas(false));
+
+    // Tombol Reset & Ganti Sampel
+    document.getElementById('btnReset').addEventListener('click', resetToOriginal);
+    document.getElementById('btnCycleSample').addEventListener('click', () => {
+      currentSampleIndex++;
+      generateProceduralSample(currentSampleIndex);
+    });
+
+    // Tombol Unduh
+    document.getElementById('btnDownloadPNG').addEventListener('click', () => downloadImage('png'));
+    document.getElementById('btnDownloadJPG').addEventListener('click', () => downloadImage('jpg'));
+
+    // Inisialisasi awal saat dokumen siap
+    window.addEventListener('DOMContentLoaded', () => {
+      generateProceduralSample(0);
+    });
+  </script>
+</body>
+</html>
